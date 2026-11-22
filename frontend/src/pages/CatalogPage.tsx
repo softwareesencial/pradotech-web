@@ -122,7 +122,7 @@ export function CatalogPage() {
               })}
             >
               {cat.products.map((p) => (
-                <ProductCard key={p.productId} product={p} accent={accentFor(cat.index)} artIndex={cat.index} />
+                <ProductCard key={p.productId} product={p} />
               ))}
             </div>
           </section>

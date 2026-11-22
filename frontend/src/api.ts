@@ -2,6 +2,9 @@ import type { CatalogResponse, ProductDetail } from './types';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
+/** URL of a product image served by the web backend. */
+export const mediaUrl = (fileName: string): string => `${BASE_URL}/media/${fileName}`;
+
 export const WHATSAPP_NUMBER =
   (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined) ?? '59177587417';
 

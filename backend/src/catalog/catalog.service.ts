@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ErpDbService } from '../erp-db/erp-db.service';
+import { CATEGORY_ORDER, categoryOf } from './categories';
 
 export interface WebSpec {
   label: string;
@@ -15,7 +16,8 @@ export interface CatalogProduct {
   priceUsd: number;
   priceBs: number;
   description: string | null;
-  imageUrl: string | null;
+  /** File names inside MEDIA_DIR, cover first. Served at /api/media/<file> */
+  images: string[];
   specs: WebSpec[];
 }
 
@@ -26,17 +28,18 @@ interface ProductRow {
   price: string;
   group_name: string | null;
   description: string | null;
-  image_url: string | null;
+  images: string[] | null;
   specs: unknown;
 }
 
 const DEFAULT_EXCHANGE_RATE = 6.96;
-const UNCATEGORIZED = 'Otros';
 
 // Only published, active products are ever selected. Cost and stock are never read.
 const PUBLISHED_PRODUCTS_SQL = `
   SELECT p.id, p.id_product, p.name, p.price, g.name AS group_name,
-         w.description, w.image_url, w.specs
+         w.description, w.specs,
+         COALESCE((SELECT json_agg(i.file_name ORDER BY i.position, i.id)
+                   FROM product_web_image i WHERE i.product_web_id = w.id), '[]'::json) AS images
   FROM product p
   JOIN product_web w ON w.product_id = p.id
   LEFT JOIN product_group g ON g.id = p.group_id
@@ -85,11 +88,11 @@ export class CatalogService {
         productId: r.id,
         idProduct: r.id_product,
         name: r.name,
-        groupName: r.group_name ?? UNCATEGORIZED,
+        groupName: categoryOf(r.group_name, r.name),
         priceUsd,
         priceBs: Math.round(priceUsd * exchangeRate * 100) / 100,
         description: r.description,
-        imageUrl: r.image_url,
+        images: Array.isArray(r.images) ? r.images : [],
         specs: Array.isArray(r.specs) ? (r.specs as WebSpec[]) : [],
       };
     });
@@ -98,7 +101,7 @@ export class CatalogService {
     return this.cache;
   }
 
-  /** Published products grouped by category, in order of first appearance. */
+  /** Published products grouped by general category, in the fixed order of CATEGORY_ORDER (empty ones omitted). */
   async getCatalog() {
     const { products } = await this.load();
     const byCategory = new Map<string, Omit<CatalogProduct, 'groupName'>[]>();
@@ -106,7 +109,10 @@ export class CatalogService {
       byCategory.set(groupName, [...(byCategory.get(groupName) ?? []), product]);
     }
     return {
-      categories: [...byCategory.entries()].map(([name, items]) => ({ name, products: items })),
+      categories: CATEGORY_ORDER.filter((name) => byCategory.has(name)).map((name) => ({
+        name,
+        products: byCategory.get(name)!,
+      })),
     };
   }
 

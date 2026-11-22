@@ -10,7 +10,8 @@ export interface CatalogProduct {
   priceUsd: number;
   priceBs: number;
   description: string | null;
-  imageUrl: string | null;
+  /** File names, cover first; build the URL with mediaUrl() */
+  images: string[];
   specs: WebSpec[];
 }
 

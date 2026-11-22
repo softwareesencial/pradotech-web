@@ -5,19 +5,15 @@ import { ProductArt } from './ProductArt';
 
 interface ProductCardProps {
   product: CatalogProduct;
-  accent: string;
-  artIndex: number;
 }
 
-export function ProductCard({ product, accent, artIndex }: ProductCardProps) {
+export function ProductCard({ product }: ProductCardProps) {
   return (
     <Link className="card" to={`/producto/${product.productId}`}>
       <ProductArt
         className="art"
-        imageUrl={product.imageUrl}
+        image={product.images[0] ?? null}
         alt={product.name}
-        accent={accent}
-        artIndex={artIndex}
       />
       <div className="body">
         <span className="id">{product.idProduct}</span>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, WHATSAPP_NUMBER, fetchProduct } from '../api';
-import { accentFor, formatBs } from '../format';
+import { ApiError, WHATSAPP_NUMBER, fetchProduct, mediaUrl } from '../api';
+import { formatBs } from '../format';
 import { useAsync } from '../hooks/useAsync';
 import { ProductArt } from '../components/ProductArt';
 
@@ -10,6 +10,10 @@ export function ProductPage() {
   const { productId = '' } = useParams();
   const state = useAsync((signal) => fetchProduct(productId, signal), `product-${productId}`);
   const [toast, setToast] = useState<string | null>(null);
+  const [selected, setSelected] = useState(0);
+
+  // Back to the cover when navigating to another product
+  useEffect(() => setSelected(0), [productId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -61,13 +65,29 @@ export function ProductPage() {
     <>
       <Link className="back" to="/">← Catálogo</Link>
       <article className="pdp">
-        <ProductArt
-          className="stage"
-          imageUrl={p.imageUrl}
-          alt={p.name}
-          accent={accentFor(p.productId)}
-          artIndex={p.productId}
-        />
+        <div className="gallery">
+          <ProductArt
+            className="stage"
+            image={p.images[selected] ?? null}
+            alt={p.name}
+          />
+          {p.images.length > 1 && (
+            <ul className="thumbs" aria-label="Más imágenes del producto">
+              {p.images.map((file, i) => (
+                <li key={file}>
+                  <button
+                    className="thumb"
+                    aria-label={`Ver imagen ${i + 1} de ${p.images.length}`}
+                    aria-current={i === selected}
+                    onClick={() => setSelected(i)}
+                  >
+                    <img src={mediaUrl(file)} alt="" loading="lazy" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
         <div>
           <p className="id">
             {p.idProduct} · {p.groupName}
