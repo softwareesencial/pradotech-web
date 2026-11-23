@@ -1,0 +1,46 @@
+# PradoTech public website.
+# Requires the ERP stack (erp-comercial) to be running: it provides the database and the images volume.
+# Only variable needed: WEB_RO_PASSWORD (password of the pradotech_web_ro database role).
+
+services:
+  web-api:
+    build: ./backend
+    container_name: pradotech-web-api
+    restart: always
+    environment:
+      ERP_DATABASE_URL: postgresql://pradotech_web_ro:${WEB_RO_PASSWORD:?set WEB_RO_PASSWORD}@erp-postgres:5432/erp_comercial
+    volumes:
+      - web_media:/data/web-media:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3100/api/catalog"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - web
+      - erp-network
+
+  web:
+    build: ./frontend
+    container_name: pradotech-web
+    restart: always
+    # Only reachable through the Cloudflare Tunnel (ERP uses 5173, so the site uses 5174)
+    ports:
+      - "127.0.0.1:5174:80"
+    depends_on:
+      web-api:
+        condition: service_healthy
+    networks:
+      - web
+
+volumes:
+  web_media:
+    external: true
+    name: erp-comercial_web_media
+
+networks:
+  web:
+  erp-network:
+    external: true
+    name: erp-comercial_erp-network
