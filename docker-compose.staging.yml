@@ -1,0 +1,53 @@
+# PradoTech public site - STAGING. Pairs with docker-compose.staging.yml of the erp-comercial repo.
+#
+# Reads the STAGING ERP database (container erp-staging-postgres), never production:
+#   - compose project name: pradotech-web-staging
+#   - containers:           pradotech-web-staging-api / pradotech-web-staging
+#   - host port:            127.0.0.1:5274
+#
+# Requires the ERP staging stack to be running and the pradotech_web_ro role to exist in its DB.
+# Usage: WEB_RO_PASSWORD=... docker compose -f docker-compose.staging.yml up -d --build
+
+name: pradotech-web-staging
+
+services:
+  web-api:
+    build: ./backend
+    container_name: pradotech-web-staging-api
+    restart: unless-stopped
+    environment:
+      ERP_DATABASE_URL: postgresql://pradotech_web_ro:${WEB_RO_PASSWORD:?set WEB_RO_PASSWORD}@erp-staging-postgres:5432/erp_comercial
+    volumes:
+      - web_media:/data/web-media:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3100/api/catalog"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - web
+      - erp-network
+
+  web:
+    build: ./frontend
+    container_name: pradotech-web-staging
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5274:80"
+    depends_on:
+      web-api:
+        condition: service_healthy
+    networks:
+      - web
+
+volumes:
+  web_media:
+    external: true
+    name: erp-staging_web_media
+
+networks:
+  web:
+  erp-network:
+    external: true
+    name: erp-staging_erp-network
