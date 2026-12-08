@@ -3,7 +3,7 @@
 # Reads the STAGING ERP database (container erp-staging-postgres), never production:
 #   - compose project name: pradotech-web-staging
 #   - containers:           pradotech-web-staging-api / pradotech-web-staging
-#   - host port:            127.0.0.1:5274
+#   - host port:            9003 (http://<server-ip>:9003, all interfaces, plain HTTP: restrict with the firewall)
 #
 # Requires the ERP staging stack to be running and the pradotech_web_ro role to exist in its DB.
 # Usage: WEB_RO_PASSWORD=... docker compose -f docker-compose.staging.yml up -d --build
@@ -34,7 +34,7 @@ services:
     container_name: pradotech-web-staging
     restart: unless-stopped
     ports:
-      - "127.0.0.1:5274:80"
+      - "9003:80"
     depends_on:
       web-api:
         condition: service_healthy
