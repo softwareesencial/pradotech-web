@@ -22,9 +22,9 @@ export function ProductPage() {
   }, [toast]);
 
   useEffect(() => {
-    if (state.status === 'ready') document.title = `${state.data.name} · PradoTech`;
+    if (state.status === 'ready') document.title = `${state.data.name} · Prado-Tec`;
     return () => {
-      document.title = 'PradoTech';
+      document.title = 'Prado-Tec';
     };
   }, [state]);
 
@@ -49,7 +49,7 @@ export function ProductPage() {
   }
 
   const p = state.data;
-  const message = `Hola PradoTech, quisiera consultar la disponibilidad del producto ${p.idProduct}: ${p.name}.`;
+  const message = `Hola Prado-Tec, quisiera consultar la disponibilidad del producto ${p.idProduct}: ${p.name}.`;
   const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 
   const copyId = async () => {

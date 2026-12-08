@@ -49,7 +49,7 @@ export function CatalogPage() {
     <>
       {showHero && (
         <section className="hero">
-          <p className="eyebrow">PradoTech · La Paz</p>
+          <p className="eyebrow">Prado-Tec · Bolivia</p>
           <h1>Todo lo que tu oficina necesita imprimir.</h1>
           <p className="lede">
             Impresoras, tinta, tóner, repuestos y accesorios electrónicos. Precios en bolivianos.

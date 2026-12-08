@@ -10,7 +10,7 @@ export function Layout() {
             <i />
             <i />
           </span>
-          PradoTech
+          Prado-Tec
         </Link>
       </header>
       <main>
