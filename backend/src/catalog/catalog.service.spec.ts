@@ -20,15 +20,13 @@ describe('CatalogService', () => {
   let service: CatalogService;
 
   const build = (ttlSeconds = '30', markupPercent?: string) => {
+    const settings = [{ key: 'exchangeRate', value: '6.96' }, ...(markupPercent === undefined ? [] : [{ key: 'webPriceMarkupPercent', value: markupPercent }])];
     query = jest.fn((sql: string) =>
-      Promise.resolve(sql.includes('FROM settings') ? [{ value: '6.96' }] : [row(), row({ id: 2, id_product: 'P-900', group_name: null, specs: null, images: null })]),
+      Promise.resolve(sql.includes('FROM settings') ? settings : [row(), row({ id: 2, id_product: 'P-900', group_name: null, specs: null, images: null })]),
     );
     service = new CatalogService(
       { query } as unknown as ErpDbService,
-      {
-        get: (key: string) =>
-          key === 'CATALOG_CACHE_SECONDS' ? ttlSeconds : key === 'WEB_PRICE_MARKUP_PERCENT' ? markupPercent : undefined,
-      } as unknown as ConfigService,
+      { get: () => ttlSeconds } as unknown as ConfigService,
     );
   };
 

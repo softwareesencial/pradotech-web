@@ -46,7 +46,8 @@ const PUBLISHED_PRODUCTS_SQL = `
   WHERE w.published = true AND p.status = 'ACTIVE' AND p.deleted_at IS NULL
   ORDER BY p.id_product ASC`;
 
-const EXCHANGE_RATE_SQL = `SELECT value FROM settings WHERE key = 'exchangeRate'`;
+// exchangeRate (USD -> Bs) and webPriceMarkupPercent (extra % on public prices) are both set from the ERP.
+const SETTINGS_SQL = `SELECT key, value FROM settings WHERE key IN ('exchangeRate', 'webPriceMarkupPercent')`;
 
 /**
  * Builds the public catalog from the ERP database (product_web + product + settings).
@@ -57,17 +58,12 @@ export class CatalogService {
   private cache: { loadedAt: number; products: CatalogProduct[]; exchangeRate: number } | null = null;
   private inflight: Promise<NonNullable<CatalogService['cache']>> | null = null;
   private readonly ttlMs: number;
-  /** Multiplier applied to the ERP price before it leaves the API (1 = no markup). Never exposed. */
-  private readonly priceFactor: number;
 
   constructor(
     private readonly db: ErpDbService,
     config: ConfigService,
   ) {
     this.ttlMs = Number(config.get('CATALOG_CACHE_SECONDS') ?? 30) * 1000;
-    // WEB_PRICE_MARKUP_PERCENT, e.g. 15 => +15%. Invalid or negative values are ignored.
-    const markup = Number(config.get('WEB_PRICE_MARKUP_PERCENT') ?? 0);
-    this.priceFactor = Number.isFinite(markup) && markup > 0 ? 1 + markup / 100 : 1;
   }
 
   private async load() {
@@ -80,23 +76,29 @@ export class CatalogService {
   }
 
   private async refresh() {
-    const [rows, rateRows] = await Promise.all([
+    const [rows, settingRows] = await Promise.all([
       this.db.query<ProductRow>(PUBLISHED_PRODUCTS_SQL),
-      this.db.query<{ value: string }>(EXCHANGE_RATE_SQL),
+      this.db.query<{ key: string; value: string }>(SETTINGS_SQL),
     ]);
-    const parsedRate = parseFloat(rateRows[0]?.value ?? '');
+    const setting = (key: string) => settingRows.find((s) => s.key === key)?.value ?? '';
+
+    const parsedRate = parseFloat(setting('exchangeRate'));
     const exchangeRate = parsedRate > 0 ? parsedRate : DEFAULT_EXCHANGE_RATE;
+
+    // Markup is applied here so the ERP base price never leaves the API. Invalid or <= 0 => no markup.
+    const markup = parseFloat(setting('webPriceMarkupPercent'));
+    const priceFactor = Number.isFinite(markup) && markup > 0 ? 1 + markup / 100 : 1;
 
     const products = rows.map((r): CatalogProduct => {
       // The public price already includes the markup; the ERP base price is never sent out.
-      const priceUsd = Math.round(Number(r.price) * this.priceFactor * 100) / 100;
+      const priceUsd = Math.round(Number(r.price) * priceFactor * 100) / 100;
       return {
         productId: r.id,
         idProduct: r.id_product,
         name: r.name,
         groupName: categoryOf(r.group_name, r.name),
         priceUsd,
-        priceBs: Math.round(Number(r.price) * this.priceFactor * exchangeRate * 100) / 100,
+        priceBs: Math.round(Number(r.price) * priceFactor * exchangeRate * 100) / 100,
         description: r.description,
         images: Array.isArray(r.images) ? r.images : [],
         specs: Array.isArray(r.specs) ? (r.specs as WebSpec[]) : [],
