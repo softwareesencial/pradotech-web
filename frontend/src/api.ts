@@ -6,7 +6,7 @@ const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/
 export const mediaUrl = (fileName: string): string => `${BASE_URL}/media/${fileName}`;
 
 export const WHATSAPP_NUMBER =
-  (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined) ?? '59177587417';
+  (import.meta.env.VITE_WHATSAPP_NUMBER as string | undefined) ?? '59175851431';
 
 /** Thrown for non-2xx responses so pages can tell "not found" from "server down". */
 export class ApiError extends Error {
