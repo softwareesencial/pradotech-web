@@ -16,6 +16,8 @@ services:
     container_name: pradotech-web-staging-api
     restart: unless-stopped
     environment:
+      # Percentage added to every public price (e.g. 15). Set it in Dokploy's Environment tab, not in git.
+      WEB_PRICE_MARKUP_PERCENT: ${WEB_PRICE_MARKUP_PERCENT:-0}
       ERP_DATABASE_URL: postgresql://pradotech_web_ro:${WEB_RO_PASSWORD:?set WEB_RO_PASSWORD}@erp-staging-postgres:5432/erp_comercial
     volumes:
       - web_media:/data/web-media:ro

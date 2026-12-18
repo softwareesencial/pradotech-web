@@ -19,13 +19,16 @@ describe('CatalogService', () => {
   let query: jest.Mock;
   let service: CatalogService;
 
-  const build = (ttlSeconds = '30') => {
+  const build = (ttlSeconds = '30', markupPercent?: string) => {
     query = jest.fn((sql: string) =>
       Promise.resolve(sql.includes('FROM settings') ? [{ value: '6.96' }] : [row(), row({ id: 2, id_product: 'P-900', group_name: null, specs: null, images: null })]),
     );
     service = new CatalogService(
       { query } as unknown as ErpDbService,
-      { get: () => ttlSeconds } as unknown as ConfigService,
+      {
+        get: (key: string) =>
+          key === 'CATALOG_CACHE_SECONDS' ? ttlSeconds : key === 'WEB_PRICE_MARKUP_PERCENT' ? markupPercent : undefined,
+      } as unknown as ConfigService,
     );
   };
 
@@ -40,6 +43,19 @@ describe('CatalogService', () => {
     expect(categories[1].products[0].specs).toEqual([]);
     expect(categories[1].products[0].images).toEqual([]);
     expect(categories[0].products[0]).not.toHaveProperty('groupName');
+  });
+
+  it('applies the configured markup to both prices and never exposes the base price', async () => {
+    build('30', '15');
+    const product = await service.getProduct(1);
+    expect(product).toMatchObject({ priceUsd: 115, priceBs: 800.4 }); // 100 * 1.15 * 6.96
+    expect(JSON.stringify(await service.getCatalog())).not.toMatch(/"(priceUsd|priceBs)":(100|696)[,}]/);
+  });
+
+  it.each(['0', '-10', 'abc', ''])('ignores an invalid or zero markup (%p)', async (value) => {
+    build('30', value);
+    const product = await service.getProduct(1);
+    expect(product).toMatchObject({ priceUsd: 100, priceBs: 696 });
   });
 
   it('falls back to 6.96 when the exchange rate is missing', async () => {

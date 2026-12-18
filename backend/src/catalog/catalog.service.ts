@@ -57,12 +57,17 @@ export class CatalogService {
   private cache: { loadedAt: number; products: CatalogProduct[]; exchangeRate: number } | null = null;
   private inflight: Promise<NonNullable<CatalogService['cache']>> | null = null;
   private readonly ttlMs: number;
+  /** Multiplier applied to the ERP price before it leaves the API (1 = no markup). Never exposed. */
+  private readonly priceFactor: number;
 
   constructor(
     private readonly db: ErpDbService,
     config: ConfigService,
   ) {
     this.ttlMs = Number(config.get('CATALOG_CACHE_SECONDS') ?? 30) * 1000;
+    // WEB_PRICE_MARKUP_PERCENT, e.g. 15 => +15%. Invalid or negative values are ignored.
+    const markup = Number(config.get('WEB_PRICE_MARKUP_PERCENT') ?? 0);
+    this.priceFactor = Number.isFinite(markup) && markup > 0 ? 1 + markup / 100 : 1;
   }
 
   private async load() {
@@ -83,14 +88,15 @@ export class CatalogService {
     const exchangeRate = parsedRate > 0 ? parsedRate : DEFAULT_EXCHANGE_RATE;
 
     const products = rows.map((r): CatalogProduct => {
-      const priceUsd = Number(r.price);
+      // The public price already includes the markup; the ERP base price is never sent out.
+      const priceUsd = Math.round(Number(r.price) * this.priceFactor * 100) / 100;
       return {
         productId: r.id,
         idProduct: r.id_product,
         name: r.name,
         groupName: categoryOf(r.group_name, r.name),
         priceUsd,
-        priceBs: Math.round(priceUsd * exchangeRate * 100) / 100,
+        priceBs: Math.round(Number(r.price) * this.priceFactor * exchangeRate * 100) / 100,
         description: r.description,
         images: Array.isArray(r.images) ? r.images : [],
         specs: Array.isArray(r.specs) ? (r.specs as WebSpec[]) : [],
